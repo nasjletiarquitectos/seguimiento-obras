@@ -12,7 +12,7 @@
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <style>
     /* =====================================================
-2. ESTILO (CSS)
+       2. ESTILO (CSS)
        Controla la tipografía y transiciones suaves
        ===================================================== */
     body {
@@ -51,7 +51,7 @@
 <body class="bg-slate-100 text-slate-800 min-h-screen py-6 px-4">
 
   <!-- =====================================================
-1. ESTRUCTURA (HTML)
+       1. ESTRUCTURA (HTML)
        Define qué elementos aparecen en pantalla
        ===================================================== -->
   <div class="max-w-2xl mx-auto">
@@ -1087,7 +1087,7 @@
         </div>
 
         <div class="pt-2 border-t border-slate-100">
-          <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-2">Acceso seguro (Firebase Authentication)</p>
+          <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-2">Acceso a Firebase</p>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label for="nube-email" class="block text-xs font-semibold text-slate-600 mb-1">Correo electrónico *</label>
@@ -1096,11 +1096,12 @@
                 type="email"
                 placeholder="dt@estudio.com"
                 class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
-                autocomplete="email"
+                autocomplete="username"
+                required
               />
             </div>
             <div>
-              <label for="nube-password" class="block text-xs font-semibold text-slate-600 mb-1">Contraseña *</label>
+              <label for="nube-password" class="block text-xs font-semibold text-slate-600 mb-1">Contraseña de Firebase</label>
               <input
                 id="nube-password"
                 type="password"
@@ -1110,7 +1111,7 @@
               />
             </div>
           </div>
-          <p class="text-[11px] text-slate-400 mt-1">Tu sesión queda guardada en este dispositivo de forma segura (la contraseña no se almacena).</p>
+          <p class="text-[11px] text-slate-400 mt-1">Activa Correo electrónico/contraseña en Firebase Authentication. Si ya hay sesión activa, deja la contraseña vacía; no se guarda.</p>
         </div>
 
         <p id="nube-estado-msg" class="hidden text-xs font-medium px-3 py-2 rounded-lg"></p>
@@ -1137,7 +1138,7 @@
   </div>
 
   <!-- =====================================================
-3. LÓGICA (JavaScript)
+       3. LÓGICA (JavaScript)
        Buscador en vivo, exportación/importación JSON y persistencia
        ===================================================== -->
   <script>
@@ -1856,8 +1857,7 @@
         indicadorGuardado.textContent = 'Modo temporal';
       }
       if (!omitirNube && refNube) {
-        const payloadNube = JSON.parse(JSON.stringify(payload));
-        refNube.set(payloadNube).catch(() => {
+        refNube.set(payload).catch(() => {
           actualizarEstadoNube('error', 'Error al sincronizar');
         });
       }
@@ -2911,6 +2911,552 @@
       }).join('');
     }
 
+    function renderizarObras() {
+      sincronizarObraActiva();
+
+      selectObraActiva.innerHTML = obras.map(o => {
+        const nombre = (o.datosObra && o.datosObra.nombre ? o.datosObra.nombre : '').trim() || 'Mi Obra';
+        return `<option value="${o.id}">${escaparHtml(nombre)}</option>`;
+      }).join('');
+      selectObraActiva.value = String(obraActivaId);
+
+      listaObras.innerHTML = obras.map(o => {
+        const nombre = (o.datosObra && o.datosObra.nombre ? o.datosObra.nombre : '').trim() || 'Mi Obra';
+        const totalObra = (o.tareas || []).length;
+        const termObra = (o.tareas || []).filter(t => t.estado === 'terminada').length;
+        const esActiva = o.id === obraActivaId;
+
+        if (obraEnEdicionId === o.id) {
+          return `
+            <li class="flex items-center gap-2 p-2 rounded-xl bg-slate-900 border border-amber-400">
+              <input type="text" data-role="input-renombrar-obra" data-obra-id="${o.id}" value="${escaparHtml(nombre)}" class="flex-1 min-w-0 rounded-lg border border-slate-600 bg-slate-800 text-white px-2.5 py-1.5 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+              <button type="button" data-obra-action="save" data-obra-id="${o.id}" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-2.5 py-1.5 rounded-lg transition cursor-pointer">Guardar</button>
+              <button type="button" data-obra-action="cancel" data-obra-id="${o.id}" class="bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-semibold px-2.5 py-1.5 rounded-lg transition cursor-pointer">Cancelar</button>
+            </li>
+          `;
+        }
+
+        return `
+          <li class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border ${esActiva ? 'bg-slate-900 border-amber-500/60' : 'bg-slate-900/60 border-slate-700'}">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-xs sm:text-sm font-semibold text-white truncate">${escaparHtml(nombre)}</span>
+                ${esActiva ? `<span class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/30">Activa</span>` : ''}
+              </div>
+              <p class="text-[11px] text-slate-400">${termObra}/${totalObra} tareas terminadas</p>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              ${!esActiva ? `<button type="button" data-obra-action="select" data-obra-id="${o.id}" class="text-xs font-semibold text-amber-300 hover:bg-slate-800 px-2.5 py-1 rounded-lg transition cursor-pointer">Abrir</button>` : ''}
+              <button type="button" data-obra-action="rename" data-obra-id="${o.id}" class="text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800 px-2 py-1 rounded-lg transition cursor-pointer">Renombrar</button>
+              ${obras.length > 1 ? `<button type="button" data-obra-action="delete" data-obra-id="${o.id}" class="text-xs font-medium text-slate-400 hover:text-red-400 hover:bg-slate-800 px-2 py-1 rounded-lg transition cursor-pointer">Eliminar</button>` : ''}
+            </div>
+          </li>
+        `;
+      }).join('');
+    }
+
+    function cambiarObraActiva(nuevoId) {
+      if (nuevoId === obraActivaId) return;
+      sincronizarObraActiva();
+      const destino = obras.find(o => o.id === nuevoId);
+      if (!destino) return;
+      obraActivaId = nuevoId;
+      obraEnEdicionId = null;
+      cargarObraEnMemoria(destino);
+      guardarDatos();
+      renderizarTodo();
+    }
+
+    function parsearFechaLocal(iso) {
+      if (!iso || !iso.includes('-')) return null;
+      const [y, m, d] = iso.split('-').map(Number);
+      if (!y || !m || !d) return null;
+      return new Date(y, m - 1, d);
+    }
+
+    function formatearDiaMes(fechaDate) {
+      const dd = String(fechaDate.getDate()).padStart(2, '0');
+      const mm = String(fechaDate.getMonth() + 1).padStart(2, '0');
+      return `${dd}/${mm}`;
+    }
+
+    function renderizarProgresoYGantt() {
+      // 1. Resumen de progreso por rubros
+      const mapaRubros = {};
+      rubros.forEach(r => {
+        mapaRubros[r] = { nombre: r, total: 0, terminadas: 0, enProceso: 0, pendientes: 0, atrasadas: 0 };
+      });
+
+      tareas.forEach(t => {
+        const clave = (t.responsable || '').trim() || 'Sin rubro asignado';
+        if (!mapaRubros[clave]) {
+          mapaRubros[clave] = { nombre: clave, total: 0, terminadas: 0, enProceso: 0, pendientes: 0, atrasadas: 0 };
+        }
+        const item = mapaRubros[clave];
+        item.total++;
+        if (t.estado === 'terminada') item.terminadas++;
+        else if (t.estado === 'en_proceso') item.enProceso++;
+        else item.pendientes++;
+        if (estaVencida(t.fecha, t.estado)) item.atrasadas++;
+      });
+
+      const lista = Object.values(mapaRubros).filter(r => r.total > 0);
+      contadorRubrosProgreso.textContent = `${lista.length} ${lista.length === 1 ? 'rubro' : 'rubros'}`;
+
+      if (lista.length === 0) {
+        listaProgresoRubros.innerHTML = '';
+        vacioProgresoRubros.classList.remove('hidden');
+      } else {
+        vacioProgresoRubros.classList.add('hidden');
+        listaProgresoRubros.innerHTML = lista
+          .sort((a, b) => (b.terminadas / b.total) - (a.terminadas / a.total) || b.total - a.total)
+          .map(r => {
+            const pctTerm = Math.round((r.terminadas / r.total) * 100);
+            const pctProc = Math.round((r.enProceso / r.total) * 100);
+            const filtroVal = r.nombre === 'Sin rubro asignado' ? '__sin_gremio__' : r.nombre;
+
+            return `
+              <li class="p-4 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2.5">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <h3 class="text-sm font-bold text-slate-900 truncate">${escaparHtml(r.nombre)}</h3>
+                    <p class="text-xs text-slate-500">${r.terminadas} de ${r.total} ${r.total === 1 ? 'tarea terminada' : 'tareas terminadas'}</p>
+                  </div>
+                  <span class="text-sm font-bold ${pctTerm === 100 ? 'text-emerald-700' : 'text-slate-800'} shrink-0">${pctTerm}%</span>
+                </div>
+
+                <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden flex">
+                  <div class="barra-segmento bg-emerald-500 h-full" style="width: ${pctTerm}%"></div>
+                  <div class="barra-segmento bg-sky-400 h-full" style="width: ${Math.min(pctProc, 100 - pctTerm)}%"></div>
+                </div>
+
+                <div class="flex items-center justify-between gap-2 flex-wrap pt-0.5">
+                  <div class="flex items-center gap-2 flex-wrap text-[11px]">
+                    <span class="text-emerald-700 font-semibold">${r.terminadas} term.</span>
+                    <span class="text-sky-700 font-semibold">${r.enProceso} proc.</span>
+                    <span class="text-amber-700 font-semibold">${r.pendientes} pend.</span>
+                    ${r.atrasadas > 0 ? `<span class="text-red-700 font-bold">${r.atrasadas} atras.</span>` : ''}
+                  </div>
+                  <button
+                    type="button"
+                    data-ir-rubro="${escaparHtml(filtroVal)}"
+                    class="text-[11px] font-semibold text-amber-800 hover:underline cursor-pointer"
+                  >
+                    Ver tareas →
+                  </button>
+                </div>
+              </li>
+            `;
+          }).join('');
+      }
+
+      // 2. Filtros y Diagrama de Gantt
+      if (ganttFiltroEtapa !== 'todas' && !etapas.includes(ganttFiltroEtapa)) {
+        ganttFiltroEtapa = 'todas';
+      }
+      ganttFiltroEtapaSelect.innerHTML = `
+        <option value="todas">Todas las etapas</option>
+        ${etapas.map(e => `<option value="${escaparHtml(e)}">${escaparHtml(e)}</option>`).join('')}
+      `;
+      ganttFiltroEtapaSelect.value = ganttFiltroEtapa;
+
+      if (ganttFiltroRubro !== 'todos' && !rubros.includes(ganttFiltroRubro)) {
+        ganttFiltroRubro = 'todos';
+      }
+      ganttFiltroRubroSelect.innerHTML = `
+        <option value="todos">Todos los rubros</option>
+        ${rubros.map(r => `<option value="${escaparHtml(r)}">${escaparHtml(r)}</option>`).join('')}
+      `;
+      ganttFiltroRubroSelect.value = ganttFiltroRubro;
+
+      const tareasFiltradasGantt = tareas.filter(t => {
+        const okEtapa = ganttFiltroEtapa === 'todas' || t.etapa === ganttFiltroEtapa;
+        const okRubro = ganttFiltroRubro === 'todos' || (t.responsable || '').toLowerCase() === ganttFiltroRubro.toLowerCase();
+        return okEtapa && okRubro;
+      });
+
+      const conFechas = [];
+      let sinFechasCount = 0;
+
+      tareasFiltradasGantt.forEach(t => {
+        let inicioDate = parsearFechaLocal(t.fechaInicio);
+        let finDate = parsearFechaLocal(t.fecha);
+        if (!inicioDate && !finDate) {
+          sinFechasCount++;
+          return;
+        }
+        if (inicioDate && !finDate) {
+          finDate = new Date(inicioDate.getTime());
+        } else if (!inicioDate && finDate) {
+          inicioDate = new Date(finDate.getTime());
+        }
+        if (finDate < inicioDate) {
+          const tmp = inicioDate;
+          inicioDate = finDate;
+          finDate = tmp;
+        }
+        conFechas.push({ tarea: t, inicioDate, finDate });
+      });
+
+      if (sinFechasCount > 0) {
+        ganttAvisoSinFecha.textContent = `${sinFechasCount} ${sinFechasCount === 1 ? 'tarea no tiene fecha asignada todavía' : 'tareas no tienen fecha asignada todavía'} (agrégales fecha para verlas en el gráfico).`;
+        ganttAvisoSinFecha.classList.remove('hidden');
+      } else {
+        ganttAvisoSinFecha.classList.add('hidden');
+      }
+
+      if (conFechas.length === 0) {
+        ganttContenedor.classList.add('hidden');
+        ganttVacio.classList.remove('hidden');
+        ganttRangoFechas.textContent = 'Línea temporal según las fechas de inicio y fin de tus tareas';
+        return;
+      }
+
+      ganttContenedor.classList.remove('hidden');
+      ganttVacio.classList.add('hidden');
+
+      conFechas.sort((a, b) => a.inicioDate - b.inicioDate || a.finDate - b.finDate);
+
+      let minDate = new Date(conFechas[0].inicioDate.getTime());
+      let maxDate = new Date(conFechas[0].finDate.getTime());
+      conFechas.forEach(item => {
+        if (item.inicioDate < minDate) minDate = new Date(item.inicioDate.getTime());
+        if (item.finDate > maxDate) maxDate = new Date(item.finDate.getTime());
+      });
+
+      const msPorDia = 86400000;
+      const totalDias = Math.max(1, Math.round((maxDate - minDate) / msPorDia) + 1);
+      ganttRangoFechas.textContent = `Período: ${formatearDiaMes(minDate)}/${minDate.getFullYear()} al ${formatearDiaMes(maxDate)}/${maxDate.getFullYear()} (${totalDias} ${totalDias === 1 ? 'día' : 'días'})`;
+
+      const hoyDate = parsearFechaLocal(obtenerFechaHoyIso());
+      let hoyPct = null;
+      if (hoyDate && hoyDate >= minDate && hoyDate <= maxDate) {
+        hoyPct = ((hoyDate - minDate) / (totalDias * msPorDia)) * 100;
+      }
+
+      const marcaMid = new Date(minDate.getTime() + Math.floor((totalDias - 1) / 2) * msPorDia);
+
+      const cabeceraGantt = `
+        <div class="flex items-center gap-3 pb-2 border-b border-slate-200 text-[11px] font-semibold text-slate-400">
+          <div class="w-44 sm:w-56 shrink-0 uppercase">Tarea / Rubro</div>
+          <div class="flex-1 flex items-center justify-between relative">
+            <span>${formatearDiaMes(minDate)}</span>
+            ${totalDias > 2 ? `<span>${formatearDiaMes(marcaMid)}</span>` : ''}
+            <span>${formatearDiaMes(maxDate)}</span>
+          </div>
+        </div>
+      `;
+
+      const filasGantt = conFechas.map(({ tarea, inicioDate, finDate }) => {
+        const offsetDias = Math.max(0, Math.round((inicioDate - minDate) / msPorDia));
+        const duracionDias = Math.max(1, Math.round((finDate - inicioDate) / msPorDia) + 1);
+        const leftPct = (offsetDias / totalDias) * 100;
+        const widthPct = Math.max(3, (duracionDias / totalDias) * 100);
+
+        const vencida = estaVencida(tarea.fecha, tarea.estado);
+        let colorBarra = 'bg-amber-400';
+        if (tarea.estado === 'terminada') colorBarra = 'bg-emerald-500';
+        else if (tarea.estado === 'en_proceso') colorBarra = 'bg-sky-500';
+        else if (vencida) colorBarra = 'bg-red-500';
+
+        const subtareas = tarea.subtareas || [];
+        const subTexto = subtareas.length > 0
+          ? ` · ${subtareas.filter(s => s.hecha).length}/${subtareas.length}`
+          : '';
+
+        return `
+          <div class="flex items-center gap-3 py-1.5 border-b border-slate-100 last:border-b-0">
+            <div class="w-44 sm:w-56 shrink-0 min-w-0">
+              <p class="text-xs font-semibold text-slate-800 truncate" title="${escaparHtml(tarea.texto)}">${escaparHtml(tarea.texto)}</p>
+              <p class="text-[11px] text-slate-400 truncate">
+                ${escaparHtml(tarea.responsable || tarea.etapa)}${subTexto}
+              </p>
+            </div>
+            <div class="flex-1 h-7 bg-slate-100 rounded-lg relative overflow-hidden">
+              ${hoyPct !== null ? `<div class="absolute top-0 bottom-0 w-0.5 bg-rose-500/80 z-10" style="left: ${hoyPct}%" title="Hoy"></div>` : ''}
+              <div
+                class="absolute top-1 bottom-1 rounded-md ${colorBarra} shadow-xs flex items-center px-1.5 overflow-hidden"
+                style="left: ${leftPct}%; width: ${Math.min(widthPct, 100 - leftPct)}%"
+                title="${escaparHtml(tarea.texto)} (${formatearDiaMes(inicioDate)} - ${formatearDiaMes(finDate)})"
+              >
+                <span class="text-[10px] font-bold text-white truncate drop-shadow-xs">
+                  ${formatearDiaMes(inicioDate)}${duracionDias > 1 ? `–${formatearDiaMes(finDate)}` : ''}
+                </span>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      ganttTabla.innerHTML = cabeceraGantt + filasGantt;
+    }
+
+    function renderizarObras() {
+      sincronizarObraActiva();
+
+      selectObraActiva.innerHTML = obras.map(o => {
+        const nombre = (o.datosObra && o.datosObra.nombre ? o.datosObra.nombre : '').trim() || 'Mi Obra';
+        return `<option value="${o.id}">${escaparHtml(nombre)}</option>`;
+      }).join('');
+      selectObraActiva.value = String(obraActivaId);
+
+      listaObras.innerHTML = obras.map(o => {
+        const nombre = (o.datosObra && o.datosObra.nombre ? o.datosObra.nombre : '').trim() || 'Mi Obra';
+        const totalObra = (o.tareas || []).length;
+        const termObra = (o.tareas || []).filter(t => t.estado === 'terminada').length;
+        const esActiva = o.id === obraActivaId;
+
+        if (obraEnEdicionId === o.id) {
+          return `
+            <li class="flex items-center gap-2 p-2 rounded-xl bg-slate-900 border border-amber-400">
+              <input type="text" data-role="input-renombrar-obra" data-obra-id="${o.id}" value="${escaparHtml(nombre)}" class="flex-1 min-w-0 rounded-lg border border-slate-600 bg-slate-800 text-white px-2.5 py-1.5 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+              <button type="button" data-obra-action="save" data-obra-id="${o.id}" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-2.5 py-1.5 rounded-lg transition cursor-pointer">Guardar</button>
+              <button type="button" data-obra-action="cancel" data-obra-id="${o.id}" class="bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-semibold px-2.5 py-1.5 rounded-lg transition cursor-pointer">Cancelar</button>
+            </li>
+          `;
+        }
+
+        return `
+          <li class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border ${esActiva ? 'bg-slate-900 border-amber-500/60' : 'bg-slate-900/60 border-slate-700'}">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-xs sm:text-sm font-semibold text-white truncate">${escaparHtml(nombre)}</span>
+                ${esActiva ? `<span class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/30">Activa</span>` : ''}
+              </div>
+              <p class="text-[11px] text-slate-400">${termObra}/${totalObra} tareas terminadas</p>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              ${!esActiva ? `<button type="button" data-obra-action="select" data-obra-id="${o.id}" class="text-xs font-semibold text-amber-300 hover:bg-slate-800 px-2.5 py-1 rounded-lg transition cursor-pointer">Abrir</button>` : ''}
+              <button type="button" data-obra-action="rename" data-obra-id="${o.id}" class="text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800 px-2 py-1 rounded-lg transition cursor-pointer">Renombrar</button>
+              ${obras.length > 1 ? `<button type="button" data-obra-action="delete" data-obra-id="${o.id}" class="text-xs font-medium text-slate-400 hover:text-red-400 hover:bg-slate-800 px-2 py-1 rounded-lg transition cursor-pointer">Eliminar</button>` : ''}
+            </div>
+          </li>
+        `;
+      }).join('');
+    }
+
+    function cambiarObraActiva(nuevoId) {
+      if (nuevoId === obraActivaId) return;
+      sincronizarObraActiva();
+      const destino = obras.find(o => o.id === nuevoId);
+      if (!destino) return;
+      obraActivaId = nuevoId;
+      obraEnEdicionId = null;
+      cargarObraEnMemoria(destino);
+      guardarDatos();
+      renderizarTodo();
+    }
+
+    function formatearMoneda(monto) {
+      const n = Number(monto) || 0;
+      const signo = n < 0 ? '-' : '';
+      const abs = Math.abs(n);
+      return `${signo}$ ${abs.toLocaleString('es-AR', { maximumFractionDigits: 0 })}`;
+    }
+
+    function renderizarPresupuesto() {
+      if (document.activeElement !== inputPresupuestoTotal) {
+        inputPresupuestoTotal.value = presupuestoTotal > 0 ? String(presupuestoTotal) : '';
+      }
+
+      if (!gastoFecha.value) {
+        gastoFecha.value = obtenerFechaHoyIso();
+      }
+
+      const selEtapaPrev = gastoEtapa.value;
+      gastoEtapa.innerHTML = etapas.map(e => `<option value="${escaparHtml(e)}">${escaparHtml(e)}</option>`).join('');
+      if (etapas.includes(selEtapaPrev)) gastoEtapa.value = selEtapaPrev;
+
+      const selRubroPrev = gastoRubro.value;
+      gastoRubro.innerHTML = `
+        <option value="">Sin rubro asignado</option>
+        ${rubros.map(r => `<option value="${escaparHtml(r)}">${escaparHtml(r)}</option>`).join('')}
+      `;
+      if (selRubroPrev && rubros.includes(selRubroPrev)) gastoRubro.value = selRubroPrev;
+
+      if (filtroGastoEtapa !== 'todas' && !etapas.includes(filtroGastoEtapa)) {
+        filtroGastoEtapa = 'todas';
+      }
+      filtroGastoEtapaSelect.innerHTML = `
+        <option value="todas">Todas las etapas</option>
+        ${etapas.map(e => `<option value="${escaparHtml(e)}">${escaparHtml(e)}</option>`).join('')}
+      `;
+      filtroGastoEtapaSelect.value = filtroGastoEtapa;
+
+      if (filtroGastoRubro !== 'todos' && !rubros.includes(filtroGastoRubro)) {
+        filtroGastoRubro = 'todos';
+      }
+      filtroGastoRubroSelect.innerHTML = `
+        <option value="todos">Todos los rubros</option>
+        ${rubros.map(r => `<option value="${escaparHtml(r)}">${escaparHtml(r)}</option>`).join('')}
+      `;
+      filtroGastoRubroSelect.value = filtroGastoRubro;
+
+      const presupuestoDesdeTareas = tareas.reduce((acc, t) => acc + (Number(t.costoEstimado) || 0), 0);
+      const presupuestoEfectivo = presupuestoDesdeTareas > 0 ? presupuestoDesdeTareas : presupuestoTotal;
+
+      if (presupuestoDesdeTareas > 0) {
+        subtituloPresupuesto.textContent = 'Calculado automáticamente sumando los precios cargados en tus tareas';
+        contenedorPresupuestoManual.classList.add('hidden');
+      } else {
+        subtituloPresupuesto.textContent = 'Carga precios en tus tareas para armar el presupuesto automático, o define un total manual';
+        contenedorPresupuestoManual.classList.remove('hidden');
+      }
+
+      const totalGastado = gastos.reduce((acc, g) => acc + (Number(g.monto) || 0), 0);
+      const saldo = presupuestoEfectivo - totalGastado;
+      const pct = presupuestoEfectivo > 0 ? Math.round((totalGastado / presupuestoEfectivo) * 100) : 0;
+
+      resumenPresupuestoTotal.textContent = formatearMoneda(presupuestoEfectivo);
+      resumenTotalGastado.textContent = formatearMoneda(totalGastado);
+      resumenSaldoDisponible.textContent = formatearMoneda(saldo);
+
+      if (presupuestoEfectivo > 0 && saldo < 0) {
+        cardSaldoDisponible.className = 'p-3.5 rounded-xl bg-red-50 border border-red-200';
+        etiquetaSaldoDisponible.className = 'text-xs text-red-700';
+        etiquetaSaldoDisponible.textContent = 'Excedido por';
+        resumenSaldoDisponible.className = 'text-xl font-bold text-red-700 mt-0.5';
+        resumenSaldoDisponible.textContent = formatearMoneda(Math.abs(saldo));
+      } else {
+        cardSaldoDisponible.className = 'p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200';
+        etiquetaSaldoDisponible.className = 'text-xs text-emerald-700';
+        etiquetaSaldoDisponible.textContent = 'Saldo disponible';
+        resumenSaldoDisponible.className = 'text-xl font-bold text-emerald-800 mt-0.5';
+      }
+
+      textoConsumoPresupuesto.textContent = presupuestoEfectivo > 0 ? `${pct}%` : 'Sin presupuesto definido';
+      barraConsumoPresupuesto.style.width = `${Math.min(pct, 100)}%`;
+      if (pct > 100) {
+        barraConsumoPresupuesto.className = 'barra-segmento h-full bg-red-500';
+      } else if (pct >= 80) {
+        barraConsumoPresupuesto.className = 'barra-segmento h-full bg-amber-500';
+      } else {
+        barraConsumoPresupuesto.className = 'barra-segmento h-full bg-emerald-500';
+      }
+
+      // Mapa comparativo por rubro (Presupuestado desde tareas vs. Gastado)
+      const mapaRubros = {};
+      const asegurarRubro = (nombre) => {
+        const clave = (nombre || '').trim() || 'Sin rubro';
+        if (!mapaRubros[clave]) {
+          mapaRubros[clave] = { presupuestado: 0, gastado: 0 };
+        }
+        return mapaRubros[clave];
+      };
+
+      tareas.forEach(t => {
+        const c = Number(t.costoEstimado) || 0;
+        if (c > 0) {
+          asegurarRubro(t.responsable).presupuestado += c;
+        }
+      });
+
+      const porEtapa = {};
+      gastos.forEach(g => {
+        const m = Number(g.monto) || 0;
+        asegurarRubro(g.rubro).gastado += m;
+        const et = g.etapa || 'Sin etapa';
+        porEtapa[et] = (porEtapa[et] || 0) + m;
+      });
+
+      const entradasRubros = Object.entries(mapaRubros);
+      if (entradasRubros.length === 0 && gastos.length === 0) {
+        seccionDesgloseGastos.classList.add('hidden');
+      } else {
+        seccionDesgloseGastos.classList.remove('hidden');
+
+        desgloseGastosRubro.innerHTML = entradasRubros
+          .sort((a, b) => Math.max(b[1].presupuestado, b[1].gastado) - Math.max(a[1].presupuestado, a[1].gastado))
+          .map(([nombre, vals]) => {
+            const diff = vals.presupuestado - vals.gastado;
+            const tienePres = vals.presupuestado > 0;
+            const porcRubro = tienePres ? Math.round((vals.gastado / vals.presupuestado) * 100) : (vals.gastado > 0 ? 100 : 0);
+            const excedido = tienePres && diff < 0;
+            const claseBarra = excedido ? 'bg-red-500' : (porcRubro >= 80 && tienePres ? 'bg-amber-500' : 'bg-emerald-500');
+
+            return `
+              <li class="p-3 rounded-xl border ${excedido ? 'border-red-200 bg-red-50/40' : 'border-slate-200 bg-slate-50/60'} space-y-1.5">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                  <span class="text-xs font-bold text-slate-800">${escaparHtml(nombre)}</span>
+                  <div class="flex items-center gap-2 text-xs flex-wrap">
+                    <span class="text-slate-500">Presup: <strong class="text-slate-800">${formatearMoneda(vals.presupuestado)}</strong></span>
+                    <span class="text-slate-500">Gastado: <strong class="text-sky-800">${formatearMoneda(vals.gastado)}</strong></span>
+                    ${tienePres ? `
+                      <span class="font-semibold px-2 py-0.5 rounded-md ${excedido ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-800'}">
+                        ${excedido ? `Excedido ${formatearMoneda(Math.abs(diff))}` : `Saldo ${formatearMoneda(diff)}`}
+                      </span>
+                    ` : ''}
+                  </div>
+                </div>
+                <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+                  <div class="barra-segmento h-full ${claseBarra}" style="width: ${Math.min(porcRubro, 100)}%"></div>
+                </div>
+              </li>
+            `;
+          }).join('');
+
+        if (Object.keys(porEtapa).length === 0) {
+          desgloseGastosEtapa.innerHTML = `<li class="text-xs text-slate-400">Todavía no hay gastos cargados por etapa.</li>`;
+        } else {
+          desgloseGastosEtapa.innerHTML = Object.entries(porEtapa)
+            .sort((a, b) => b[1] - a[1])
+            .map(([nombre, suma]) => {
+              const porc = totalGastado > 0 ? Math.round((suma / totalGastado) * 100) : 0;
+              return `
+                <li class="space-y-1">
+                  <div class="flex items-center justify-between text-xs">
+                    <span class="font-medium text-slate-700 truncate">${escaparHtml(nombre)}</span>
+                    <span class="font-semibold text-slate-900 shrink-0">${formatearMoneda(suma)} (${porc}%)</span>
+                  </div>
+                  <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                    <div class="h-full bg-sky-500" style="width: ${porc}%"></div>
+                  </div>
+                </li>
+              `;
+            }).join('');
+        }
+      }
+
+      const gastosFiltrados = gastos.filter(g => {
+        const okEtapa = filtroGastoEtapa === 'todas' || g.etapa === filtroGastoEtapa;
+        const okRubro = filtroGastoRubro === 'todos' || (g.rubro || '').toLowerCase() === filtroGastoRubro.toLowerCase();
+        return okEtapa && okRubro;
+      });
+
+      contadorGastos.textContent = gastosFiltrados.length === gastos.length
+        ? `${gastos.length} ${gastos.length === 1 ? 'movimiento' : 'movimientos'}`
+        : `Mostrando ${gastosFiltrados.length} de ${gastos.length}`;
+
+      if (gastosFiltrados.length === 0) {
+        listaGastos.innerHTML = '';
+        vacioGastos.classList.remove('hidden');
+        return;
+      }
+
+      vacioGastos.classList.add('hidden');
+      listaGastos.innerHTML = gastosFiltrados.map(g => `
+        <li class="flex items-start justify-between gap-3 p-3.5 rounded-xl border border-slate-200 bg-slate-50/70">
+          <div class="min-w-0 flex-1">
+            <p class="text-sm font-semibold text-slate-900 break-words">${escaparHtml(g.concepto)}</p>
+            <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
+              ${g.fecha ? `<span class="text-xs font-medium px-2 py-0.5 rounded-md bg-slate-200/70 text-slate-700">${escaparHtml(formatearFecha(g.fecha))}</span>` : ''}
+              <span class="text-xs font-medium px-2 py-0.5 rounded-md ${obtenerColorEtapa(g.etapa)}">${escaparHtml(g.etapa)}</span>
+              ${g.rubro ? `<span class="text-xs font-medium px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200">${escaparHtml(g.rubro)}</span>` : ''}
+            </div>
+            ${g.notas ? `<p class="text-xs text-slate-500 mt-1.5 break-words">${escaparHtml(g.notas)}</p>` : ''}
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="text-sm font-bold text-slate-900">${formatearMoneda(g.monto)}</span>
+            <button type="button" data-gasto-delete="${g.id}" aria-label="Eliminar gasto" class="text-slate-400 hover:text-red-600 hover:bg-red-50 p-1.5 rounded-lg transition cursor-pointer" title="Eliminar gasto">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+              </svg>
+            </button>
+          </div>
+        </li>
+      `).join('');
+    }
+
     function renderizarTodo() {
       renderizarObras();
       renderizarEtapas();
@@ -3120,7 +3666,17 @@
       const accion = boton.dataset.etapaAction;
       const indice = Number(boton.dataset.index);
 
-      if (accion === 'edit') {
+      if (accion === 'login') {
+        const contacto = contactosDT.find(c => c.id === id);
+        if (!contacto) return;
+        if ((contacto.pin || '').trim()) {
+          abrirModalLogin(contacto.id);
+        } else {
+          usuarioActivo = { tipo: 'dt', dtId: contacto.id };
+          guardarUsuarioActivo();
+          renderizarTodo();
+        }
+      } else if (accion === 'edit') {
         ocultarAviso(mensajeEtapa);
         etapaEnEdicion = indice;
         renderizarEtapas();
@@ -3608,17 +4164,7 @@
       const accion = boton.dataset.dtAction;
       const id = Number(boton.dataset.dtId);
 
-      if (accion === 'login') {
-        const contacto = contactosDT.find(c => c.id === id);
-        if (!contacto) return;
-        if ((contacto.pin || '').trim()) {
-          abrirModalLogin(contacto.id);
-        } else {
-          usuarioActivo = { tipo: 'dt', dtId: contacto.id };
-          guardarUsuarioActivo();
-          renderizarTodo();
-        }
-      } else if (accion === 'edit') {
+      if (accion === 'edit') {
         const contacto = contactosDT.find(c => c.id === id);
         if (!contacto) return;
         dtEnEdicionId = id;
@@ -4134,32 +4680,34 @@
     }
 
     function traducirErrorFirebase(err) {
-      const code = (err && err.code) ? String(err.code) : '';
-      const msg = (err && err.message) ? String(err.message) : '';
-      if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
-        return 'Correo o contraseña incorrectos en Firebase Authentication.';
+      const code = err && err.code ? String(err.code) : '';
+      const msg = err && err.message ? String(err.message) : '';
+      if (code === 'auth/invalid-credential' || code === 'auth/invalid-login-credentials' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
+        return 'Correo o contraseña incorrectos.';
       }
-      if (code === 'auth/invalid-email') {
-        return 'El formato del correo electrónico no es válido.';
-      }
+      if (code === 'auth/invalid-email') return 'El formato del correo electrónico no es válido.';
       if (code === 'auth/operation-not-allowed') {
-        return 'Activa el proveedor "Correo electrónico/contraseña" en Firebase Authentication.';
+        return 'Activa el proveedor Correo electrónico/contraseña en Firebase Authentication.';
       }
-      if (code === 'auth/too-many-requests') {
-        return 'Demasiados intentos fallidos. Espera unos minutos e intenta nuevamente.';
-      }
-      if (code === 'auth/network-request-failed') {
-        return 'Error de red al conectar con Firebase. Revisa tu conexión a internet.';
-      }
+      if (code === 'auth/too-many-requests') return 'Demasiados intentos. Espera unos minutos e intenta de nuevo.';
+      if (code === 'auth/network-request-failed') return 'Error de red al conectar con Firebase.';
       if (code === 'PERMISSION_DENIED' || msg.toLowerCase().includes('permission_denied')) {
-        return 'Sin permiso en la base de datos. Verifica las Reglas de Realtime Database y tu usuario.';
+        return 'Firebase denegó el acceso. Revisa las reglas de Realtime Database y los permisos del usuario.';
       }
       return 'No se pudo conectar con Firebase: ' + (msg || 'revisa los datos e internet.');
     }
 
     async function conectarFirebase(cfg, subirInicial = false, password = '') {
       if (!cfg || !cfg.apiKey || !cfg.databaseURL || !cfg.projectId || !cfg.sala) return false;
-      const urlLimpia = cfg.databaseURL.trim().replace(/\/+$/, '');
+      if (!cfg.email) {
+        actualizarEstadoNube('error', 'Nube: Inicia sesión');
+        if (!modalNube.classList.contains('hidden')) {
+          nubeEstadoMsg.textContent = 'Ingresa tu correo de Firebase Authentication.';
+          nubeEstadoMsg.className = 'text-xs font-medium px-3 py-2 rounded-lg bg-amber-50 text-amber-800 border border-amber-200';
+        }
+        return false;
+      }
+      const databaseURL = cfg.databaseURL.trim().replace(/\/+$/, '');
       actualizarEstadoNube('conectando');
 
       try {
@@ -4168,10 +4716,9 @@
         await cargarScriptExterno('https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js');
 
         if (!window.firebase) throw new Error('SDK de Firebase no disponible');
-
         if (window.firebase.apps.length) {
-          const opts = window.firebase.apps[0].options || {};
-          if (opts.apiKey !== cfg.apiKey || opts.databaseURL !== urlLimpia || opts.projectId !== cfg.projectId) {
+          const options = window.firebase.apps[0].options || {};
+          if (options.apiKey !== cfg.apiKey || options.databaseURL !== databaseURL || options.projectId !== cfg.projectId) {
             if (refNube) {
               refNube.off();
               refNube = null;
@@ -4179,11 +4726,10 @@
             await Promise.all(window.firebase.apps.map((app) => app.delete()));
           }
         }
-
         if (!window.firebase.apps.length) {
           window.firebase.initializeApp({
             apiKey: cfg.apiKey,
-            databaseURL: urlLimpia,
+            databaseURL,
             projectId: cfg.projectId
           });
         }
@@ -4191,40 +4737,40 @@
         const auth = window.firebase.auth();
         let usuarioFirebase = auth.currentUser;
         if (!usuarioFirebase && !password) {
-          usuarioFirebase = await new Promise((resolve) => {
-            const unsub = auth.onAuthStateChanged((u) => {
-              unsub();
-              resolve(u);
-            });
+          usuarioFirebase = await new Promise((resolve, reject) => {
+            const unsubscribe = auth.onAuthStateChanged((user) => {
+              unsubscribe();
+              resolve(user);
+            }, reject);
           });
         }
 
-        const emailCfg = (cfg.email || '').trim();
-        const requiereLogin = Boolean(password) || !usuarioFirebase || (emailCfg && usuarioFirebase.email && usuarioFirebase.email.toLowerCase() !== emailCfg.toLowerCase());
-        if (requiereLogin) {
-          if (!emailCfg || !password) {
+        const correo = cfg.email.trim();
+        const mismaCuenta = usuarioFirebase && usuarioFirebase.email &&
+          usuarioFirebase.email.toLowerCase() === correo.toLowerCase();
+        if (!mismaCuenta || password) {
+          if (!password) {
             actualizarEstadoNube('error', 'Nube: Inicia sesión');
             if (!modalNube.classList.contains('hidden')) {
-              nubeEstadoMsg.textContent = 'Ingresa tu correo y contraseña de Firebase para conectar.';
+              nubeEstadoMsg.textContent = 'Ingresa la contraseña de Firebase para iniciar sesión.';
               nubeEstadoMsg.className = 'text-xs font-medium px-3 py-2 rounded-lg bg-amber-50 text-amber-800 border border-amber-200';
             }
             return false;
           }
-          const cred = await auth.signInWithEmailAndPassword(emailCfg, password);
-          usuarioFirebase = cred.user;
+          const credential = await auth.signInWithEmailAndPassword(correo, password);
+          usuarioFirebase = credential.user;
         }
+        if (!usuarioFirebase) throw new Error('No se pudo validar la sesión de Firebase.');
 
-        if (refNube) {
-          refNube.off();
-        }
+        if (refNube) refNube.off();
         const ruta = 'estudios/' + cfg.sala.replace(/[^a-zA-Z0-9_-]/g, '_');
         refNube = window.firebase.database().ref(ruta);
 
         if (subirInicial) {
-          const snap = await refNube.once('value');
-          if (!snap.exists()) {
+          const snapshot = await refNube.once('value');
+          if (!snapshot.exists()) {
             sincronizarObraActiva();
-            const payloadInicial = JSON.parse(JSON.stringify({
+            await refNube.set({
               obras,
               contactosDT,
               siguienteDtId,
@@ -4232,8 +4778,7 @@
               siguienteObraId,
               actualizadoPor: clienteIdLocal,
               actualizadoEn: Date.now()
-            }));
-            await refNube.set(payloadInicial);
+            });
           }
         }
 
@@ -4286,12 +4831,13 @@
       nubeProjectId.value = configNube?.projectId || '';
       nubeEmail.value = configNube?.email || '';
       nubePassword.value = '';
-      const usuarioFb = window.firebase && window.firebase.apps && window.firebase.apps.length && window.firebase.auth ? window.firebase.auth().currentUser : null;
-      if (usuarioFb && usuarioFb.email && (!configNube?.email || usuarioFb.email.toLowerCase() === configNube.email.toLowerCase())) {
-        nubePassword.placeholder = 'Sesión activa (opcional)';
-      } else {
-        nubePassword.placeholder = '••••••••';
-      }
+      const usuarioFirebase = window.firebase && window.firebase.apps.length
+        ? window.firebase.auth().currentUser
+        : null;
+      nubePassword.placeholder = usuarioFirebase && usuarioFirebase.email &&
+        (!configNube?.email || usuarioFirebase.email.toLowerCase() === configNube.email.toLowerCase())
+        ? 'Sesión activa (opcional)'
+        : '••••••••';
       nubeEstadoMsg.className = 'hidden text-xs font-medium px-3 py-2 rounded-lg';
       btnDesconectarNube.classList.toggle('hidden', !configNube);
       modalNube.classList.remove('hidden');
@@ -4309,16 +4855,20 @@
       if (evento.target === modalNube) cerrarModalNube();
     });
 
-    btnDesconectarNube.addEventListener('click', () => {
+    btnDesconectarNube.addEventListener('click', async () => {
+      try {
+        if (window.firebase && window.firebase.apps.length) {
+          await window.firebase.auth().signOut();
+        }
+      } catch (err) {
+        nubeEstadoMsg.textContent = 'No se pudo cerrar la sesión de Firebase: ' + (err.message || 'error desconocido.');
+        nubeEstadoMsg.className = 'text-xs font-medium px-3 py-2 rounded-lg bg-red-50 text-red-700 border border-red-200';
+        return;
+      }
       if (refNube) {
         refNube.off();
         refNube = null;
       }
-      try {
-        if (window.firebase && window.firebase.apps && window.firebase.apps.length && window.firebase.auth) {
-          window.firebase.auth().signOut();
-        }
-      } catch (e) {}
       configNube = null;
       try { localStorage.removeItem(CLAVE_NUBE_STORAGE); } catch (e) {}
       actualizarEstadoNube('local');
@@ -4328,21 +4878,20 @@
     formNube.addEventListener('submit', async (evento) => {
       evento.preventDefault();
       const sala = nubeSala.value.trim();
-      const databaseURL = nubeDatabaseUrl.value.trim().replace(/\/+$/, '');
+      const databaseURL = nubeDatabaseUrl.value.trim();
       const apiKey = nubeApiKey.value.trim();
       const projectId = nubeProjectId.value.trim();
       const email = nubeEmail.value.trim();
       const password = nubePassword.value;
 
       if (!sala || !databaseURL || !apiKey || !projectId || !email) {
-        nubeEstadoMsg.textContent = 'Completa todos los campos obligatorios (incluido tu correo de Firebase).';
+        nubeEstadoMsg.textContent = 'Completa todos los campos obligatorios, incluido tu correo de Firebase.';
         nubeEstadoMsg.className = 'text-xs font-medium px-3 py-2 rounded-lg bg-red-50 text-red-700 border border-red-200';
         return;
       }
 
       nubeEstadoMsg.textContent = 'Autenticando y conectando con Firebase...';
       nubeEstadoMsg.className = 'text-xs font-medium px-3 py-2 rounded-lg bg-amber-50 text-amber-800 border border-amber-200';
-
       configNube = { sala, databaseURL, apiKey, projectId, email };
       try { localStorage.setItem(CLAVE_NUBE_STORAGE, JSON.stringify(configNube)); } catch (e) {}
       const conectado = await conectarFirebase(configNube, true, password);
