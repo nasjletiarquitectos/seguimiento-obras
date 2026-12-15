@@ -193,7 +193,7 @@
     </header>
 
     <!-- Navegación por pestañas -->
-    <nav class="no-print bg-white rounded-2xl p-1.5 shadow-sm border border-slate-200 mb-6 grid grid-cols-2 sm:grid-cols-4 gap-1.5" aria-label="Secciones de la aplicación">
+    <nav class="no-print bg-white rounded-2xl p-1.5 shadow-sm border border-slate-200 mb-6 grid grid-cols-2 sm:grid-cols-5 gap-1.5" aria-label="Secciones de la aplicación">
       <button
         id="tab-tareas"
         type="button"
@@ -217,6 +217,14 @@
         class="text-xs sm:text-sm font-semibold py-2.5 px-3 rounded-xl transition cursor-pointer text-slate-600 hover:bg-slate-100"
       >
         Seguimiento / Visitas
+      </button>
+      <button
+        id="tab-equipo-dt"
+        type="button"
+        data-tab="equipo-dt"
+        class="text-xs sm:text-sm font-semibold py-2.5 px-3 rounded-xl transition cursor-pointer text-slate-600 hover:bg-slate-100"
+      >
+        Usuarios DT
       </button>
       <button
         id="tab-libro"
@@ -712,8 +720,13 @@
         </div>
       </section>
 
-      <!-- Tarjetas de perfiles DT (se despliega con "Gestionar tarjetas DT") -->
-      <section id="panel-equipo-dt" class="hidden bg-white rounded-2xl p-5 shadow-sm border border-slate-200" aria-label="Tarjetas y perfiles de acceso de la Dirección Técnica">
+    </div>
+
+    <!-- =====================================================
+         PESTAÑA 4: USUARIOS DT
+         ===================================================== -->
+    <div id="vista-equipo-dt" class="no-print hidden space-y-6">
+      <section id="panel-equipo-dt" class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200" aria-label="Tarjetas y perfiles de acceso de la Dirección Técnica">
         <div class="flex items-center justify-between gap-2 mb-4 flex-wrap">
           <div>
             <h2 class="text-sm font-semibold text-slate-700 uppercase tracking-wide">Perfiles y tarjetas de DT (Opciones de login)</h2>
@@ -841,7 +854,7 @@
     </div>
 
     <!-- =====================================================
-         PESTAÑA 3: LIBRO DE OBRA IMPRIMIBLE
+         PESTAÑA 5: LIBRO DE OBRA IMPRIMIBLE
          ===================================================== -->
     <div id="vista-libro" class="hidden space-y-5">
 
@@ -980,11 +993,11 @@
       <!-- Tarjetas seleccionables de login -->
       <div id="login-tarjetas-lista" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
       <button
-        id="btn-toggle-equipo-dt"
+        id="btn-gestionar-equipo-dt"
         type="button"
         class="w-full text-xs font-semibold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-3 py-2 rounded-lg transition cursor-pointer"
       >
-        Gestionar tarjetas DT
+        Gestionar usuarios DT
       </button>
 
       <!-- Formulario de PIN cuando la tarjeta elegida tiene PIN -->
@@ -1276,8 +1289,7 @@
     const loginError = document.getElementById('login-error');
     const btnCerrarLogin = document.getElementById('btn-cerrar-login');
     const btnCancelarLogin = document.getElementById('btn-cancelar-login');
-    const btnToggleEquipoDt = document.getElementById('btn-toggle-equipo-dt');
-    const panelEquipoDt = document.getElementById('panel-equipo-dt');
+    const btnGestionEquipoDt = document.getElementById('btn-gestionar-equipo-dt');
     let loginDtPendienteId = null;
     const selectObraActiva = document.getElementById('select-obra-activa');
     const btnToggleObras = document.getElementById('btn-toggle-obras');
@@ -1291,10 +1303,12 @@
     const tabTareas = document.getElementById('tab-tareas');
     const tabProgreso = document.getElementById('tab-progreso');
     const tabDt = document.getElementById('tab-dt');
+    const tabEquipoDt = document.getElementById('tab-equipo-dt');
     const tabLibro = document.getElementById('tab-libro');
     const vistaTareas = document.getElementById('vista-tareas');
     const vistaProgreso = document.getElementById('vista-progreso');
     const vistaDt = document.getElementById('vista-dt');
+    const vistaEquipoDt = document.getElementById('vista-equipo-dt');
     const vistaLibro = document.getElementById('vista-libro');
 
     // Referencias HTML — Progreso por rubros y Gantt
@@ -1889,11 +1903,13 @@
       vistaTareas.classList.toggle('hidden', pestanaActiva !== 'tareas');
       vistaProgreso.classList.toggle('hidden', pestanaActiva !== 'progreso');
       vistaDt.classList.toggle('hidden', pestanaActiva !== 'dt');
+      vistaEquipoDt.classList.toggle('hidden', pestanaActiva !== 'equipo-dt');
       vistaLibro.classList.toggle('hidden', pestanaActiva !== 'libro');
 
       tabTareas.className = pestanaActiva === 'tareas' ? claseActiva : claseInactiva;
       tabProgreso.className = pestanaActiva === 'progreso' ? claseActiva : claseInactiva;
       tabDt.className = pestanaActiva === 'dt' ? claseActiva : claseInactiva;
+      tabEquipoDt.className = pestanaActiva === 'equipo-dt' ? claseActiva : claseInactiva;
       tabLibro.className = pestanaActiva === 'libro' ? claseActiva : claseInactiva;
 
       if (pestanaActiva === 'libro') {
@@ -3425,6 +3441,7 @@
     tabTareas.addEventListener('click', () => cambiarPestana('tareas'));
     tabProgreso.addEventListener('click', () => cambiarPestana('progreso'));
     tabDt.addEventListener('click', () => cambiarPestana('dt'));
+    tabEquipoDt.addEventListener('click', () => cambiarPestana('equipo-dt'));
     tabLibro.addEventListener('click', () => cambiarPestana('libro'));
 
     // Progreso por rubros y filtros del Gantt
@@ -4531,11 +4548,9 @@
       if (evento.target === modalLoginDt) cerrarModalLogin();
     });
 
-    btnToggleEquipoDt.addEventListener('click', () => {
+    btnGestionEquipoDt.addEventListener('click', () => {
       cerrarModalLogin();
-      cambiarPestana('dt');
-      const oculto = panelEquipoDt.classList.toggle('hidden');
-      btnToggleEquipoDt.textContent = oculto ? 'Gestionar tarjetas DT' : 'Ocultar tarjetas DT';
+      cambiarPestana('equipo-dt');
     });
 
     loginTarjetasLista.addEventListener('click', (evento) => {
