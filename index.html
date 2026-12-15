@@ -546,6 +546,18 @@
 
         <ul id="lista-tareas" class="space-y-2.5"></ul>
 
+        <div id="paginacion-tareas" class="hidden flex items-center justify-between gap-3 flex-wrap pt-4 mt-4 border-t border-slate-100">
+          <p id="resumen-paginacion-tareas" class="text-xs text-slate-500" aria-live="polite"></p>
+          <button
+            id="btn-mostrar-mas-tareas"
+            type="button"
+            aria-controls="lista-tareas"
+            class="text-xs font-semibold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-3 py-1.5 rounded-lg transition cursor-pointer"
+          >
+            Mostrar más tareas
+          </button>
+        </div>
+
         <div id="estado-vacio" class="hidden text-center py-8 text-slate-400">
           <p id="estado-vacio-titulo" class="text-sm font-medium text-slate-500">No hay tareas cargadas todavía.</p>
           <p id="estado-vacio-subtitulo" class="text-xs mt-1">Escribe una tarea arriba o usa "Restaurar plantilla" para cargar la lista completa.</p>
@@ -712,7 +724,7 @@
         <div class="flex items-center justify-between gap-2 mb-4 flex-wrap">
           <div>
             <h2 class="text-sm font-semibold text-slate-700 uppercase tracking-wide">Perfiles y tarjetas de DT (Opciones de login)</h2>
-            <p class="text-xs text-slate-400 mt-0.5">Cada tarjeta creada aquí aparece como opción de ingreso en el login y para asignar tareas o visitas</p>
+            <p class="text-xs text-slate-400 mt-0.5">Los usuarios se comparten entre todas las obras y aparecen para ingresar, asignar tareas o registrar visitas</p>
           </div>
           <span id="contador-contactos-dt" class="text-xs font-semibold text-slate-500">0 contactos</span>
         </div>
@@ -1224,6 +1236,9 @@
     let filtroGremio = 'todos';
     let filtroDt = 'todos';
     let filtroVencimiento = 'todos';
+    const TAREAS_POR_CARGA = 10;
+    let cantidadTareasVisibles = TAREAS_POR_CARGA;
+    let claveFiltrosTareasAnterior = null;
     let datosObra = { nombre: 'Mi Obra', ubicacion: '', comitente: '' };
     let ganttFiltroEtapa = 'todas';
     let ganttFiltroRubro = 'todos';
@@ -1329,6 +1344,9 @@
     const estadoVacioTitulo = document.getElementById('estado-vacio-titulo');
     const estadoVacioSubtitulo = document.getElementById('estado-vacio-subtitulo');
     const btnLimpiarFiltros = document.getElementById('btn-limpiar-filtros');
+    const paginacionTareas = document.getElementById('paginacion-tareas');
+    const resumenPaginacionTareas = document.getElementById('resumen-paginacion-tareas');
+    const btnMostrarMasTareas = document.getElementById('btn-mostrar-mas-tareas');
 
     const contadorTotal = document.getElementById('contador-total');
     const contadorPendientes = document.getElementById('contador-pendientes');
@@ -1496,14 +1514,111 @@
       return contactosDT.find(c => c.id === dtId) || null;
     }
 
+    function normalizarContactoDt(contacto, fallbackId) {
+      const id = Number(contacto.id);
+      return {
+        ...contacto,
+        id: Number.isSafeInteger(id) && id > 0 ? id : fallbackId,
+        nombre: contacto.nombre || '',
+        titulo: contacto.titulo || '',
+        matricula: contacto.matricula || '',
+        telefono: contacto.telefono || '',
+        email: contacto.email || '',
+        obra: contacto.obra || '',
+        pin: contacto.pin || ''
+      };
+    }
+
+    function obtenerClaveContactoDt(contacto) {
+      const normalizar = valor => String(valor || '').trim().toLowerCase();
+      const email = normalizar(contacto.email);
+      const matricula = normalizar(contacto.matricula);
+      const telefono = normalizar(contacto.telefono);
+      if (email) return `email:${email}`;
+      if (matricula) return `matricula:${matricula}`;
+      if (telefono) return `telefono:${telefono}`;
+      return `perfil:${[
+        contacto.nombre,
+        contacto.titulo,
+        contacto.matricula,
+        contacto.telefono,
+        contacto.email,
+        contacto.obra,
+        contacto.pin
+      ].map(normalizar).join('|')}`;
+    }
+
+    function migrarContactosDt(obrasOrigen, obraActivaOrigenId) {
+      const contactosGlobales = [];
+      const contactosPorClave = new Map();
+      const idsUsados = new Set();
+      const obrasOrdenadas = obrasOrigen.map((obra, indice) => ({ obra, indice })).sort((a, b) => {
+        return Number(b.obra.id === obraActivaOrigenId) - Number(a.obra.id === obraActivaOrigenId);
+      });
+      const obrasMigradas = new Array(obrasOrigen.length);
+
+      obrasOrdenadas.forEach(({ obra, indice }) => {
+        let contactosOrigen;
+        if (Array.isArray(obra.contactosDT)) {
+          contactosOrigen = obra.contactosDT;
+        } else if (obra.datosDT && obra.datosDT.nombre) {
+          contactosOrigen = [{ id: 1, ...obra.datosDT }];
+        } else {
+          contactosOrigen = contactosDTPorDefecto;
+        }
+
+        const idsMigrados = new Map();
+        contactosOrigen.forEach((contacto, indice) => {
+          const normalizado = normalizarContactoDt(contacto, indice + 1);
+          const clave = obtenerClaveContactoDt(normalizado);
+          let contactoGlobal = contactosPorClave.get(clave);
+
+          if (!contactoGlobal) {
+            let id = normalizado.id;
+            while (idsUsados.has(id)) id = Math.max(1, ...idsUsados) + 1;
+            contactoGlobal = { ...normalizado, id };
+            idsUsados.add(id);
+            contactosGlobales.push(contactoGlobal);
+            contactosPorClave.set(clave, contactoGlobal);
+          } else {
+            ['nombre', 'titulo', 'matricula', 'telefono', 'email', 'obra', 'pin'].forEach(campo => {
+              if (!contactoGlobal[campo] && normalizado[campo]) {
+                contactoGlobal[campo] = normalizado[campo];
+              }
+            });
+          }
+
+          idsMigrados.set(normalizado.id, contactoGlobal.id);
+        });
+
+        const mapearId = id => idsMigrados.get(Number(id)) ?? null;
+        const obraMigrada = {
+          ...obra,
+          tareas: Array.isArray(obra.tareas)
+            ? obra.tareas.map(tarea => ({ ...tarea, dtId: mapearId(tarea.dtId) }))
+            : obra.tareas,
+          visitasDT: Array.isArray(obra.visitasDT)
+            ? obra.visitasDT.map(visita => ({ ...visita, dtId: mapearId(visita.dtId) }))
+            : obra.visitasDT
+        };
+        delete obraMigrada.contactosDT;
+        delete obraMigrada.siguienteDtId;
+        obrasMigradas[indice] = obraMigrada;
+      });
+
+      return {
+        obras: obrasMigradas,
+        contactosDT: contactosGlobales,
+        siguienteDtId: Math.max(0, ...idsUsados) + 1
+      };
+    }
+
     function crearObraBase(id, nombre = 'Mi Obra') {
       return {
         id,
         datosObra: { nombre: nombre || 'Mi Obra', ubicacion: '', comitente: '' },
         etapas: [...etapasPorDefecto],
         rubros: [...rubrosPorDefecto],
-        contactosDT: contactosDTPorDefecto.map(c => ({ ...c })),
-        siguienteDtId: 2,
         tareas: tareasPorDefecto.map(t => ({
           ...t,
           subtareas: (t.subtareas || []).map(s => ({ ...s }))
@@ -1522,24 +1637,6 @@
       }
       if (Array.isArray(raw.rubros) && raw.rubros.length > 0) {
         base.rubros = [...raw.rubros];
-      }
-      if (Array.isArray(raw.contactosDT)) {
-        base.contactosDT = raw.contactosDT.map(c => ({ ...c, pin: c.pin || '' }));
-      } else if (raw.datosDT && raw.datosDT.nombre) {
-        base.contactosDT = [{
-          id: 1,
-          nombre: raw.datosDT.nombre || '',
-          titulo: raw.datosDT.titulo || '',
-          matricula: raw.datosDT.matricula || '',
-          telefono: raw.datosDT.telefono || '',
-          email: raw.datosDT.email || '',
-          obra: raw.datosDT.obra || ''
-        }];
-      }
-      if (typeof raw.siguienteDtId === 'number' && raw.siguienteDtId > 0) {
-        base.siguienteDtId = raw.siguienteDtId;
-      } else {
-        base.siguienteDtId = base.contactosDT.reduce((m, c) => Math.max(m, Number(c.id) || 0), 0) + 1;
       }
 
       if (Array.isArray(raw.tareas)) {
@@ -1588,8 +1685,6 @@
       datosObra = { ...obra.datosObra };
       etapas = [...obra.etapas];
       rubros = [...obra.rubros];
-      contactosDT = obra.contactosDT.map(c => ({ ...c }));
-      siguienteDtId = obra.siguienteDtId;
       tareas = obra.tareas.map(t => ({
         ...t,
         subtareas: (t.subtareas || []).map(s => ({ ...s }))
@@ -1631,8 +1726,6 @@
         datosObra: { ...datosObra },
         etapas: [...etapas],
         rubros: [...rubros],
-        contactosDT: contactosDT.map(c => ({ ...c })),
-        siguienteDtId,
         tareas: tareas.map(t => ({
           ...t,
           subtareas: (t.subtareas || []).map(s => ({ ...s }))
@@ -1653,8 +1746,23 @@
     }
 
     function aplicarDatosCargados(datos) {
-      if (Array.isArray(datos.obras) && datos.obras.length > 0) {
-        obras = datos.obras.map((o, idx) => normalizarObra(o, idx + 1));
+      const sonMultiplesObras = Array.isArray(datos.obras) && datos.obras.length > 0;
+      let obrasOrigen = sonMultiplesObras ? datos.obras : [datos];
+      if (sonMultiplesObras && Array.isArray(datos.contactosDT)) {
+        contactosDT = datos.contactosDT.map((contacto, indice) => normalizarContactoDt(contacto, indice + 1));
+        siguienteDtId = Math.max(
+          Number(datos.siguienteDtId) || 1,
+          ...contactosDT.map(contacto => contacto.id + 1)
+        );
+      } else {
+        const migracion = migrarContactosDt(obrasOrigen, datos.obraActivaId);
+        contactosDT = migracion.contactosDT;
+        siguienteDtId = migracion.siguienteDtId;
+        obrasOrigen = migracion.obras;
+      }
+
+      if (sonMultiplesObras) {
+        obras = obrasOrigen.map((o, idx) => normalizarObra(o, idx + 1));
         const existeActiva = obras.some(o => o.id === datos.obraActivaId);
         obraActivaId = existeActiva ? datos.obraActivaId : obras[0].id;
         if (typeof datos.siguienteObraId === 'number' && datos.siguienteObraId > 0) {
@@ -1663,7 +1771,7 @@
           siguienteObraId = obras.reduce((m, o) => Math.max(m, Number(o.id) || 0), 0) + 1;
         }
       } else {
-        obras = [normalizarObra(datos, 1)];
+        obras = [normalizarObra(obrasOrigen[0], 1)];
         obraActivaId = obras[0].id;
         siguienteObraId = 2;
       }
@@ -1687,6 +1795,8 @@
       sincronizarObraActiva();
       const payload = {
         obras,
+        contactosDT,
+        siguienteDtId,
         obraActivaId,
         siguienteObraId,
         actualizadoPor: clienteIdLocal,
@@ -2202,6 +2312,18 @@
 
       const termino = textoBusqueda.trim().toLowerCase();
       btnLimpiarBusqueda.classList.toggle('hidden', termino === '');
+      const claveFiltrosTareas = JSON.stringify([
+        termino,
+        filtroEstado,
+        filtroEtapa,
+        filtroGremio,
+        filtroDt,
+        filtroVencimiento
+      ]);
+      if (claveFiltrosTareas !== claveFiltrosTareasAnterior) {
+        cantidadTareasVisibles = TAREAS_POR_CARGA;
+        claveFiltrosTareasAnterior = claveFiltrosTareas;
+      }
 
       const tareasFiltradas = tareas.filter(tarea => {
         const coincideEstado = filtroEstado === 'todos' || tarea.estado === filtroEstado;
@@ -2249,9 +2371,14 @@
         : `${pctTerminadas}% terminadas`;
 
       renderizarBotonesFiltro();
+      const cantidadVisible = Math.min(cantidadTareasVisibles, tareasFiltradas.length);
+      paginacionTareas.classList.toggle('hidden', tareasFiltradas.length === 0);
+      resumenPaginacionTareas.textContent = `Mostrando ${cantidadVisible} de ${tareasFiltradas.length} ${tareasFiltradas.length === 1 ? 'tarea' : 'tareas'}`;
+      btnMostrarMasTareas.classList.toggle('hidden', cantidadVisible >= tareasFiltradas.length);
 
       if (tareasFiltradas.length === 0) {
         listaTareas.innerHTML = '';
+        paginacionTareas.classList.add('hidden');
         estadoVacio.classList.remove('hidden');
         if (total === 0) {
           estadoVacioTitulo.textContent = 'No hay tareas cargadas todavía.';
@@ -2266,7 +2393,7 @@
       }
 
       estadoVacio.classList.add('hidden');
-      listaTareas.innerHTML = tareasFiltradas.map(tarea => {
+      listaTareas.innerHTML = tareasFiltradas.slice(0, cantidadVisible).map(tarea => {
         if (tareaEnEdicionId === tarea.id) {
           return renderizarTarjetaEdicion(tarea);
         }
@@ -3351,9 +3478,11 @@
     btnExportar.addEventListener('click', () => {
       sincronizarObraActiva();
       const respaldo = {
-        version: 8,
+        version: 9,
         exportadoEn: new Date().toISOString(),
         obras,
+        contactosDT,
+        siguienteDtId,
         obraActivaId,
         siguienteObraId
       };
@@ -3415,8 +3544,6 @@
     btnConfirmarRestaurar.addEventListener('click', () => {
       etapas = [...etapasPorDefecto];
       rubros = [...rubrosPorDefecto];
-      contactosDT = contactosDTPorDefecto.map(c => ({ ...c }));
-      siguienteDtId = 2;
       tareas = tareasPorDefecto.map(t => ({
         ...t,
         subtareas: (t.subtareas || []).map(s => ({ ...s }))
@@ -3779,6 +3906,11 @@
       renderizarTareas();
     });
 
+    btnMostrarMasTareas.addEventListener('click', () => {
+      cantidadTareasVisibles += TAREAS_POR_CARGA;
+      renderizarTareas();
+    });
+
     // Cambios de estado principal y checkboxes de tareas parciales
     listaTareas.addEventListener('change', (evento) => {
       const selector = evento.target.closest('[data-action="status"]');
@@ -4006,6 +4138,17 @@
         contactosDT = contactosDT.filter(c => c.id !== id);
         tareas.forEach(t => {
           if (t.dtId === id) t.dtId = null;
+        });
+        visitasDT.forEach(visita => {
+          if (visita.dtId === id) visita.dtId = null;
+        });
+        obras.forEach(obra => {
+          (obra.tareas || []).forEach(tarea => {
+            if (tarea.dtId === id) tarea.dtId = null;
+          });
+          (obra.visitasDT || []).forEach(visita => {
+            if (visita.dtId === id) visita.dtId = null;
+          });
         });
         if (filtroDt === String(id)) filtroDt = 'todos';
         if (dtEnEdicionId === id) limpiarFormDt();
@@ -4518,6 +4661,8 @@
             sincronizarObraActiva();
             await refNube.set({
               obras,
+              contactosDT,
+              siguienteDtId,
               obraActivaId,
               siguienteObraId,
               actualizadoPor: clienteIdLocal,
