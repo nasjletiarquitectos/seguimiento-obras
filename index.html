@@ -990,9 +990,14 @@
     <div class="relative max-w-3xl w-full bg-white rounded-2xl p-3 shadow-2xl">
       <div class="flex items-center justify-between gap-2 mb-2 px-1">
         <span id="modal-imagen-titulo" class="text-xs font-medium text-slate-600 truncate">Imagen de visita</span>
+        <span id="modal-imagen-contador" class="text-xs font-medium text-slate-500 shrink-0"></span>
         <button id="btn-cerrar-modal-imagen" type="button" aria-label="Cerrar imagen" class="text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg px-2.5 py-1 text-base font-bold cursor-pointer">&times;</button>
       </div>
-      <img id="modal-imagen-src" src="" alt="Foto de visita de DT" class="w-full max-h-[75vh] object-contain rounded-xl bg-slate-100" />
+      <div class="flex items-center gap-2">
+        <button id="btn-anterior-modal-imagen" type="button" aria-label="Ver foto anterior" class="hidden shrink-0 text-slate-700 hover:bg-slate-100 rounded-xl px-3 py-3 text-xl font-bold cursor-pointer">&larr;</button>
+        <img id="modal-imagen-src" src="" alt="Foto de visita de DT" class="w-full max-h-[75vh] object-contain rounded-xl bg-slate-100" />
+        <button id="btn-siguiente-modal-imagen" type="button" aria-label="Ver foto siguiente" class="hidden shrink-0 text-slate-700 hover:bg-slate-100 rounded-xl px-3 py-3 text-xl font-bold cursor-pointer">&rarr;</button>
+      </div>
     </div>
   </div>
 
@@ -1498,7 +1503,12 @@
     const modalImagenDt = document.getElementById('modal-imagen-dt');
     const modalImagenSrc = document.getElementById('modal-imagen-src');
     const modalImagenTitulo = document.getElementById('modal-imagen-titulo');
+    const modalImagenContador = document.getElementById('modal-imagen-contador');
     const btnCerrarModalImagen = document.getElementById('btn-cerrar-modal-imagen');
+    const btnAnteriorModalImagen = document.getElementById('btn-anterior-modal-imagen');
+    const btnSiguienteModalImagen = document.getElementById('btn-siguiente-modal-imagen');
+    let galeriaModalImagen = [];
+    let indiceModalImagen = 0;
 
     const paletaEtapas = [
       'bg-orange-100 text-orange-800',
@@ -2731,7 +2741,7 @@
               ${v.nota ? `<p class="text-sm text-slate-800 break-words whitespace-pre-line">${escaparHtml(v.nota)}</p>` : ''}
 
               ${imagenes.length > 0 ? `
-                <div class="flex flex-wrap gap-2 mt-2.5">
+                <div data-visita-galeria class="flex flex-wrap gap-2 mt-2.5">
                   ${imagenes.map(img => `
                     <button
                       type="button"
@@ -2938,7 +2948,7 @@
               ${v.nota ? `<p class="text-sm text-slate-800 whitespace-pre-line break-words">${escaparHtml(v.nota)}</p>` : ''}
 
               ${imagenes.length > 0 ? `
-                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 mt-3">
+                <div data-visita-galeria class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 mt-3">
                   ${imagenes.map(img => `
                     <button
                       type="button"
@@ -3609,7 +3619,7 @@
     libroListaAsientos.addEventListener('click', (evento) => {
       const imgBtn = evento.target.closest('[data-visita-img-src]');
       if (imgBtn) {
-        abrirModalImagen(imgBtn.dataset.visitaImgSrc, imgBtn.dataset.visitaImgTitle);
+        abrirModalImagen(imgBtn);
         return;
       }
 
@@ -4410,15 +4420,44 @@
       `).join('');
     }
 
-    function abrirModalImagen(src, titulo) {
-      modalImagenSrc.src = src;
-      modalImagenTitulo.textContent = titulo || 'Imagen de visita';
+    function renderizarImagenModal() {
+      const imagen = galeriaModalImagen[indiceModalImagen];
+      if (!imagen) return;
+      modalImagenSrc.src = imagen.src;
+      modalImagenSrc.alt = imagen.alt || 'Foto de visita de DT';
+      modalImagenTitulo.textContent = imagen.titulo || 'Imagen de visita';
+      const hayVariasImagenes = galeriaModalImagen.length > 1;
+      modalImagenContador.textContent = hayVariasImagenes
+        ? `${indiceModalImagen + 1} / ${galeriaModalImagen.length}`
+        : '';
+      btnAnteriorModalImagen.classList.toggle('hidden', !hayVariasImagenes);
+      btnSiguienteModalImagen.classList.toggle('hidden', !hayVariasImagenes);
+    }
+
+    function abrirModalImagen(boton) {
+      const galeria = boton.closest('[data-visita-galeria]');
+      const botones = galeria ? Array.from(galeria.querySelectorAll('[data-visita-img-src]')) : [boton];
+      galeriaModalImagen = botones.map(imagen => ({
+        src: imagen.dataset.visitaImgSrc,
+        titulo: imagen.dataset.visitaImgTitle,
+        alt: imagen.querySelector('img')?.alt || ''
+      }));
+      indiceModalImagen = Math.max(0, botones.indexOf(boton));
+      renderizarImagenModal();
       modalImagenDt.classList.remove('hidden');
     }
 
     function cerrarModalImagen() {
       modalImagenDt.classList.add('hidden');
       modalImagenSrc.src = '';
+      galeriaModalImagen = [];
+      indiceModalImagen = 0;
+    }
+
+    function cambiarImagenModal(direccion) {
+      if (galeriaModalImagen.length < 2) return;
+      indiceModalImagen = (indiceModalImagen + direccion + galeriaModalImagen.length) % galeriaModalImagen.length;
+      renderizarImagenModal();
     }
 
     btnAdjuntarFotosDt.addEventListener('click', () => {
@@ -4543,7 +4582,7 @@
     listaVisitasDt.addEventListener('click', (evento) => {
       const imgBtn = evento.target.closest('[data-visita-img-src]');
       if (imgBtn) {
-        abrirModalImagen(imgBtn.dataset.visitaImgSrc, imgBtn.dataset.visitaImgTitle);
+        abrirModalImagen(imgBtn);
         return;
       }
 
@@ -4579,13 +4618,16 @@
     });
 
     btnCerrarModalImagen.addEventListener('click', cerrarModalImagen);
+    btnAnteriorModalImagen.addEventListener('click', () => cambiarImagenModal(-1));
+    btnSiguienteModalImagen.addEventListener('click', () => cambiarImagenModal(1));
     modalImagenDt.addEventListener('click', (evento) => {
       if (evento.target === modalImagenDt) cerrarModalImagen();
     });
     document.addEventListener('keydown', (evento) => {
-      if (evento.key === 'Escape' && !modalImagenDt.classList.contains('hidden')) {
-        cerrarModalImagen();
-      }
+      if (modalImagenDt.classList.contains('hidden')) return;
+      if (evento.key === 'Escape') cerrarModalImagen();
+      if (evento.key === 'ArrowLeft') cambiarImagenModal(-1);
+      if (evento.key === 'ArrowRight') cambiarImagenModal(1);
     });
 
     // Eventos para gestionar múltiples obras
